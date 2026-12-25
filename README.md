@@ -1,5 +1,7 @@
 # openrouter-zdr-routing
 
+![Speed vs monthly cost banner](assets/banner.jpg)
+
 Pick a speed floor for an OpenRouter model with evidence instead of guesswork: benchmark
 `preferred_min_throughput` settings, see tokens/sec against projected monthly cost, and keep
 zero-data-retention (ZDR) routing intact.
@@ -53,6 +55,25 @@ Mix: default, assumed monthly volume — fresh 18.50M, cached 676M, out 4.50M
 | `--plot PATH` | write an HTML/SVG scatter + legend table; also saves `PATH.json` |
 | `--from-json PATH.json` | re-render table/chart from a saved run without probing |
 | `--json` | machine-readable output |
+
+## Example output
+
+`--plot` writes a self-contained chart next to the table. Rendered example
+(open [`docs/example-chart.html`](docs/example-chart.html) in a browser for hover details):
+
+![Speed vs projected monthly cost for deepseek/deepseek-v4.1-flash-1214](docs/example-chart.png)
+
+| ID | speed-floor setting | median t/s | p10 t/s | $/month |
+|---|---|---|---|---|
+| A | no floor (baseline) | 203 | 112 | $10.29 |
+| B | p50 150 · p90 100 | 272 | 187 | $6.61 |
+| C | p50 250 · p90 150 | 350 | 220 | $24.60 |
+| D | p50 300 · p90 180 | 493 | 338 | $47.49 |
+
+Each letter is one setting; the vertical bar is the monthly cost range between the cheapest and
+priciest tier that served probes; the curve joins settings in order of speed. The example data is
+in [`docs/example-chart.json`](docs/example-chart.json) and can be re-rendered without probing:
+`python3 scripts/speed_floor_bench.py --from-json docs/example-chart.json --plot /tmp/chart.html`.
 
 ## Reading the result
 
