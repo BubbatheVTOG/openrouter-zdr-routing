@@ -1,6 +1,8 @@
 ---
 name: openrouter-zdr-routing
 description: Choose an OpenRouter preferred_min_throughput speed floor by benchmarking speed vs projected monthly cost with ZDR routing, then write it into the model's routing config. Use when the user wants a model faster without overpaying, asks which speed floor to set, or wants the speed/cost trade-off across OpenRouter's ZDR endpoints.
+license: MIT
+compatibility: Requires Python 3 and OPENROUTER_API_KEY in the environment.
 ---
 
 # OpenRouter ZDR speed floor
