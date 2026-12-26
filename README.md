@@ -20,7 +20,7 @@ model ID ─ bench floors ─ table + chart ─ pick cheapest floor that clears 
   cheapest endpoint (this is the main trap in comparing floors by list price).
 - Projects a monthly bill at a cache-heavy coding-agent token mix (override with `--mix`).
 - Prints a CLI table that matches the HTML table column-for-column (ID+live, setting, median/p10/p90
-  t/s, $/month, provider range, $/100 t/s, vs live, providers, next cheaper, ◆), followed by billed
+  t/s, $/month, provider range, $/100 t/s, vs live, ◆), followed by billed
   $/M with top providers and the full provider mix; can write a self-contained HTML/SVG scatter
   with the same legend table (`--output-html`).
 - **Auto floors**: `--floors auto` (default) scales rows to the model's provider count —
@@ -45,13 +45,13 @@ deepseek/deepseek-v4.1-flash-1214 — speed floor bench
 20 probes per floor · ZDR on
 Mix: default, assumed monthly volume — fresh 18.50M, cached 676M, out 4.50M
 
- ID      speed-floor setting  median t/s  p10 t/s  p90 t/s  $/month  provider range  $/100 t/s  vs live         providers          next cheaper  ◆
- ------  -------------------  ----------  -------  -------  -------  --------------  ---------  --------------  -----------------  ------------  -
- A       no floor (baseline)         194      158      295    $7.86  $3.15-$11.95        $4.04  -41% · -$6.26   8 · Ionstream×5    B · $6.96
- B       p50 150 · p90 100           237      170      311    $6.96  $3.65-$11.25        $2.94  -28% · -$7.16   8 · Doubleword×4   —             ◆
- C live  p50 250 · p90 150           329      274      370   $14.12  $11.25-$51.88       $4.29  —               5 · Crusoe×8       A · $7.86     ◆
- D       p50 300 · p90 180           447      361      545   $45.34  $35.01-$55.36      $10.14  +36% · +$31.22  3 · Particle AI×9  C · $14.12    ◆
- live = current floor; ◆ = not beaten or matched by a cheaper floor on both speed and cost
+ ID      speed-floor setting  median t/s  p10 t/s  p90 t/s  $/month  provider range  $/100 t/s  vs live         ◆
+ ------  -------------------  ----------  -------  -------  -------  --------------  ---------  --------------  -
+ A       no floor (baseline)         194      158      295    $7.86  $3.15-$11.95        $4.04  -41% · -$6.26
+ B       p50 150 · p90 100           237      170      311    $6.96  $3.65-$11.25        $2.94  -28% · -$7.16   ◆
+ C live  p50 250 · p90 150           329      274      370   $14.12  $11.25-$51.88       $4.29  —               ◆
+ D       p50 300 · p90 180           447      361      545   $45.34  $35.01-$55.36      $10.14  +36% · +$31.22  ◆
+ live = current floor; ◆ = no cheaper floor is at least as fast
 
  Probe billing & provider sample (CLI only):
  ID  billed $/M  top providers
@@ -59,6 +59,12 @@ Mix: default, assumed monthly volume — fresh 18.50M, cached 676M, out 4.50M
  B      0.2839   Doubleword 4, Relace 4, Cohere 3, +5 more
  C      0.8676   Crusoe 8, Modal 7, Friendli 2, +2 more
  D      2.2151   Particle AI 9, InferenceNet 6, Morph 5
+
+ Full provider mix (probes per floor):
+  A  Ionstream 5, Ornn 4, Doubleword 3, Relace 3, Particle AI 2, InferenceNet 1, Morph 1, Sail Research 1
+  B  Doubleword 4, Relace 4, Cohere 3, InferenceNet 3, Morph 2, Perplexity 2, Friendli 1, PrimeIntellect 1
+  C  Crusoe 8, Modal 7, Friendli 2, Together 2, Morph 1
+  D  Particle AI 9, InferenceNet 6, Morph 5
 ```
 
 (Illustrative run; numbers move with OpenRouter's live routing and your token mix.)
@@ -82,19 +88,17 @@ Mix: default, assumed monthly volume — fresh 18.50M, cached 676M, out 4.50M
 
 ![Speed vs projected monthly cost for deepseek/deepseek-v4.1-flash-1214](docs/example-chart.png)
 
-| ID | speed-floor setting | median t/s | p10 t/s | p90 t/s | $/month | provider range | $/100 t/s | vs live | providers | next cheaper | ◆ |
-|---|---|---:|---:|---:|---:|---|---:|---|---|---|---|
-| A | no floor (baseline) | 194 | 158 | 295 | $7.86 | $3.15–$11.95 | $4.04 | -41% · -$6.26 | 8 · Ionstream×5 | B · $6.96 | |
-| B | p50 150 · p90 100 | 237 | 170 | 311 | $6.96 | $3.65–$11.25 | $2.94 | -28% · -$7.16 | 8 · Doubleword×4 | — | ◆ |
-| C | p50 250 · p90 150 *(live)* | 329 | 274 | 370 | $14.12 | $11.25–$51.88 | $4.29 | — | 5 · Crusoe×8 | A · $7.86 | ◆ |
-| D | p50 300 · p90 180 | 447 | 361 | 545 | $45.34 | $35.01–$55.36 | $10.14 | +36% · +$31.22 | 3 · Particle AI×9 | C · $14.12 | ◆ |
+| ID | speed-floor setting | median t/s | p10 t/s | p90 t/s | $/month | provider range | $/100 t/s | vs live | ◆ |
+|---|---|---:|---:|---:|---:|---|---:|---|---|
+| A | no floor (baseline) | 194 | 158 | 295 | $7.86 | $3.15–$11.95 | $4.04 | -41% · -$6.26 | |
+| B | p50 150 · p90 100 | 237 | 170 | 311 | $6.96 | $3.65–$11.25 | $2.94 | -28% · -$7.16 | ◆ |
+| C | p50 250 · p90 150 *(live)* | 329 | 274 | 370 | $14.12 | $11.25–$51.88 | $4.29 | — | ◆ |
+| D | p50 300 · p90 180 | 447 | 361 | 545 | $45.34 | $35.01–$55.36 | $10.14 | +36% · +$31.22 | ◆ |
 
 Each letter is one setting, shown beside its dot; the vertical bar is the monthly provider cost
 range; the line joins settings in speed order; the cost axis is log-scaled. The live floor (passed
 via `--current-floor`) gets a ringed dot and a `live` row tag. Table columns: p90 observed speed,
-`$ / 100 t/s` (value), `vs live` deltas (speed% · monthly $), provider count with the top provider,
-`next cheaper` (closest strictly cheaper floor), and `◆` for floors no cheaper floor beats on both
-speed and cost. The example data is in [`docs/example-chart.json`](docs/example-chart.json) and can
+`$ / 100 t/s` (value), `vs live` deltas (speed% · monthly $), and `◆` for floors no cheaper floor beats on both speed and cost. The example data is in [`docs/example-chart.json`](docs/example-chart.json) and can
 be re-rendered without probing:
 `python3 scripts/speed_floor_bench.py --replay-json docs/example-chart.json --output-html /tmp/chart.html`.
 
