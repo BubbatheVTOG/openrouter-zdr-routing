@@ -19,8 +19,17 @@ model ID ─ bench floors ─ table + chart ─ pick cheapest floor that clears 
   a floor that lands on a provider's `/fast` tier is priced as fast, not as that provider's
   cheapest endpoint (this is the main trap in comparing floors by list price).
 - Projects a monthly bill at a cache-heavy coding-agent token mix (override with `--mix`).
-- Prints a table (ID, setting, median/p10 tok/s, billed $/M, $/month, top providers) and can
-  write a self-contained HTML/SVG scatter with a legend table (`--plot`).
+- Prints a CLI table that matches the HTML table column-for-column (ID+live, setting, median/p10/p90
+  t/s, $/month, provider range, $/100 t/s, vs live, providers, next cheaper, ◆), followed by billed
+  $/M with top providers and the full provider mix; can write a self-contained HTML/SVG scatter
+  with the same legend table (`--output-html`).
+- **Auto floors**: `--floors auto` (default) scales rows to the model's provider count —
+  `clamp(round(sqrt(providers)), 3, 7)` rows, slicing the full ladder evenly — so models with
+  few providers do not pay for 7 floor rows.
+- **Fast by default**: `--max-concurrency 8` runs probes in flight (each probe still timed individually);
+  80 probes take ~8s instead of ~52s serial, with medians within run-to-run noise.
+- **Cost-aware**: prints the estimated probe cost before running and trims `--probes-per-floor` (min 8) to stay
+  under `--budget-usd` (default $0.15; set 0 to disable).
 
 ## Quick start
 
@@ -28,7 +37,7 @@ Requires Python 3 and `OPENROUTER_API_KEY` in the environment. Stdlib only.
 
 ```bash
 python3 scripts/speed_floor_bench.py --model deepseek/deepseek-v4.1-flash-1214 \
-  --floors baseline,150:100,250:150,300:180 --n 20 --plot /tmp/speed-floor.html
+  --floors baseline,150:100,250:150,300:180 --probes-per-floor 20 --current-floor 250:150 --output-html /tmp/speed-floor.html
 ```
 
 ```
@@ -36,44 +45,58 @@ deepseek/deepseek-v4.1-flash-1214 — speed floor bench
 20 probes per floor · ZDR on
 Mix: default, assumed monthly volume — fresh 18.50M, cached 676M, out 4.50M
 
- ID  Floor      Speed tok/s     Billed    $/month   Top providers
-               median   p10    $/M
- --------------------------------------------------------------------------------------
- A   baseline      203    112   0.1882    $10.29   Ionstream 9, Relace 4, Perplexity 3, +4 more
- B   150/100       272    187   0.3882     $6.61   Perplexity 7, Particle AI 6, Cohere 1, +6 more
- C   250/150       350    220   1.1378    $24.60   Doubleword 5, Crusoe 4, Morph 4, +4 more
- D   300/180       493    338   2.0728    $47.49   Morph 7, Particle AI 7, InferenceNet 3, +2 more
+ ID      speed-floor setting  median t/s  p10 t/s  p90 t/s  $/month  provider range  $/100 t/s  vs live         providers          next cheaper  ◆
+ ------  -------------------  ----------  -------  -------  -------  --------------  ---------  --------------  -----------------  ------------  -
+ A       no floor (baseline)         194      158      295    $7.86  $3.15-$11.95        $4.04  -41% · -$6.26   8 · Ionstream×5    B · $6.96
+ B       p50 150 · p90 100           237      170      311    $6.96  $3.65-$11.25        $2.94  -28% · -$7.16   8 · Doubleword×4   —             ◆
+ C live  p50 250 · p90 150           329      274      370   $14.12  $11.25-$51.88       $4.29  —               5 · Crusoe×8       A · $7.86     ◆
+ D       p50 300 · p90 180           447      361      545   $45.34  $35.01-$55.36      $10.14  +36% · +$31.22  3 · Particle AI×9  C · $14.12    ◆
+ live = current floor; ◆ = not beaten or matched by a cheaper floor on both speed and cost
+
+ Probe billing & provider sample (CLI only):
+ ID  billed $/M  top providers
+ A      0.1923   Ionstream 5, Ornn 4, Doubleword 3, +5 more
+ B      0.2839   Doubleword 4, Relace 4, Cohere 3, +5 more
+ C      0.8676   Crusoe 8, Modal 7, Friendli 2, +2 more
+ D      2.2151   Particle AI 9, InferenceNet 6, Morph 5
 ```
 
 (Illustrative run; numbers move with OpenRouter's live routing and your token mix.)
 
 | Flag | Effect |
 | --- | --- |
-| `--floors` | comma list of `p50:p90` pairs plus `baseline` |
-| `--n` | probes per floor, default 20 (fewer than ~15 is noise) |
-| `--mix fresh:cached:out` | token mix override, scaled to a 699M-token month; default is a cache-heavy coding-agent month (18.5M fresh / 676M cached / 4.5M out) |
-| `--plot PATH` | write an HTML/SVG scatter + legend table; also saves `PATH.json` |
-| `--from-json PATH.json` | re-render table/chart from a saved run without probing |
+| `--floors` | comma list of `p50:p90` pairs plus `baseline`, or `auto` (default): `clamp(round(sqrt(providers)), 3, 7)` rows sliced evenly from the full ladder |
+| `--current-floor p50:p90` (`--current`) | the live floor; marks it (ring on the chart, `live` tag in the table and CLI ID column) and adds `vs live` speed%/cost deltas |
+| `--budget-usd N` | cap estimated probe spend (default 0.15, worst-case endpoint prices): prints the estimate, lowers `--probes-per-floor` (min 8) when needed; 0 disables |
+| `--max-concurrency N` (`--workers`) | probes in flight (default 8; 1 = serial). Probes are still timed individually; >8 measured ~10–15% lower median t/s, so keep 8 |
+| `--probes-per-floor` (`--n`) | probes per floor, default 20 (fewer than ~15 is noise) |
+| `--token-mix fresh:cached:out` (`--mix`) | token mix override, scaled to a 699M-token month; default is a cache-heavy coding-agent month (18.5M fresh / 676M cached / 4.5M out) |
+| `--output-html PATH` (`--plot`) | write an HTML/SVG scatter + legend table; also saves `PATH.json` |
+| `--replay-json PATH.json` (`--from-json`) | re-render table/chart from a saved run without probing |
 | `--json` | machine-readable output |
 
 ## Example output
 
-`--plot` writes a self-contained chart next to the table. Rendered example
+`--output-html` writes a self-contained chart next to the table. Rendered example
 (open [`docs/example-chart.html`](docs/example-chart.html) in a browser for hover details):
 
 ![Speed vs projected monthly cost for deepseek/deepseek-v4.1-flash-1214](docs/example-chart.png)
 
-| ID | speed-floor setting | median t/s | p10 t/s | $/month |
-|---|---|---|---|---|
-| A | no floor (baseline) | 203 | 112 | $10.29 |
-| B | p50 150 · p90 100 | 272 | 187 | $6.61 |
-| C | p50 250 · p90 150 | 350 | 220 | $24.60 |
-| D | p50 300 · p90 180 | 493 | 338 | $47.49 |
+| ID | speed-floor setting | median t/s | p10 t/s | p90 t/s | $/month | provider range | $/100 t/s | vs live | providers | next cheaper | ◆ |
+|---|---|---:|---:|---:|---:|---|---:|---|---|---|---|
+| A | no floor (baseline) | 194 | 158 | 295 | $7.86 | $3.15–$11.95 | $4.04 | -41% · -$6.26 | 8 · Ionstream×5 | B · $6.96 | |
+| B | p50 150 · p90 100 | 237 | 170 | 311 | $6.96 | $3.65–$11.25 | $2.94 | -28% · -$7.16 | 8 · Doubleword×4 | — | ◆ |
+| C | p50 250 · p90 150 *(live)* | 329 | 274 | 370 | $14.12 | $11.25–$51.88 | $4.29 | — | 5 · Crusoe×8 | A · $7.86 | ◆ |
+| D | p50 300 · p90 180 | 447 | 361 | 545 | $45.34 | $35.01–$55.36 | $10.14 | +36% · +$31.22 | 3 · Particle AI×9 | C · $14.12 | ◆ |
 
-Each letter is one setting; the vertical bar is the monthly cost range between the cheapest and
-priciest tier that served probes; the curve joins settings in order of speed. The example data is
-in [`docs/example-chart.json`](docs/example-chart.json) and can be re-rendered without probing:
-`python3 scripts/speed_floor_bench.py --from-json docs/example-chart.json --plot /tmp/chart.html`.
+Each letter is one setting, shown beside its dot; the vertical bar is the monthly provider cost
+range; the line joins settings in speed order; the cost axis is log-scaled. The live floor (passed
+via `--current-floor`) gets a ringed dot and a `live` row tag. Table columns: p90 observed speed,
+`$ / 100 t/s` (value), `vs live` deltas (speed% · monthly $), provider count with the top provider,
+`next cheaper` (closest strictly cheaper floor), and `◆` for floors no cheaper floor beats on both
+speed and cost. The example data is in [`docs/example-chart.json`](docs/example-chart.json) and can
+be re-rendered without probing:
+`python3 scripts/speed_floor_bench.py --replay-json docs/example-chart.json --output-html /tmp/chart.html`.
 
 ## Reading the result
 
@@ -100,7 +123,7 @@ in [`docs/example-chart.json`](docs/example-chart.json) and can be re-rendered w
   https://openrouter.ai/docs before relying on a field.
 - Probes cost money: 20 probes × 4 floors is well under a cent on a flash-tier model, more on
   a premium one.
-- Token-mix defaults are an assumption, not a measurement of your usage. Override with `--mix`
+- Token-mix defaults are an assumption, not a measurement of your usage. Override with `--token-mix`
   from your own token counts (fresh prompt, cached prompt, output).
 
 ## Agent skill
