@@ -28,7 +28,7 @@ Requires Python 3 and `OPENROUTER_API_KEY` in the environment. Stdlib only.
 
 ```bash
 python3 scripts/speed_floor_bench.py --model deepseek/deepseek-v4.1-flash-1214 \
-  --floors baseline,150:100,250:150,300:180 --n 20 --plot /tmp/speed-floor.html
+  --floors baseline,150:100,200:130,230:145,240:148,250:150,300:180 --n 20 --plot /tmp/speed-floor.html
 ```
 
 ```
@@ -49,7 +49,7 @@ Mix: default, assumed monthly volume — fresh 18.50M, cached 676M, out 4.50M
 
 | Flag | Effect |
 | --- | --- |
-| `--floors` | comma list of `p50:p90` pairs plus `baseline` |
+| `--floors` | comma list of `p50:p90` pairs plus `baseline` (default `baseline,150:100,200:130,230:145,240:148,250:150,300:180`) |
 | `--n` | probes per floor, default 20 (fewer than ~15 is noise) |
 | `--mix fresh:cached:out` | token mix override, scaled to a 699M-token month; default is a cache-heavy coding-agent month (18.5M fresh / 676M cached / 4.5M out) |
 | `--plot PATH` | write an HTML/SVG scatter + legend table; also saves `PATH.json` |
@@ -70,8 +70,9 @@ Mix: default, assumed monthly volume — fresh 18.50M, cached 676M, out 4.50M
 | C | p50 250 · p90 150 | 350 | 220 | $24.60 |
 | D | p50 300 · p90 180 | 493 | 338 | $47.49 |
 
-Each letter is one setting; the vertical bar is the monthly cost range between the cheapest and
-priciest tier that served probes; the curve joins settings in order of speed. The example data is
+Each letter is one setting and sits as a badge beside its dot (leader line when offset); the
+vertical bar is the monthly cost range between the cheapest and priciest tier that served probes;
+the cost axis is log-scaled so the cheap end stays readable. The example data is
 in [`docs/example-chart.json`](docs/example-chart.json) and can be re-rendered without probing:
 `python3 scripts/speed_floor_bench.py --from-json docs/example-chart.json --plot /tmp/chart.html`.
 
